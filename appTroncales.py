@@ -112,6 +112,58 @@ def grafico_llamadas(tiempo, llamadas, ax= None):
 
 
             ##### RESUMEN DE LOS TRONCALES #####
+#Calculo de promedios de latencia, jitter y perdida maxima#
+def calcularMediciones(datos, troncal_elegido):
+    filtro = datos.loc[datos["troncal"] == troncal_elegido]
+
+    med_resultantes = filtro.groupby("troncal", as_index=False).agg(
+        promlatencia=("latencia", "mean"),
+        promjitter=("jitter", "mean"),
+        perdidamax=("perdida", "max"),
+    )
+    return med_resultantes
+
+#Clasificacion de estados#
+def clasificarEstados(datos, troncal_elegido):
+    mediciones = calcularMediciones(datos, troncal_elegido)
+    umbrallatencia= 150
+    umbraljitter= 30
+    umbralperdida= 1
+
+    prom_lat = mediciones["promlatencia"].iloc[0]
+    prom_jit = mediciones["promjitter"].iloc[0]
+    max_per = mediciones["perdidamax"].iloc[0]
+
+    rangolatencia = 80 <= prom_lat <= umbrallatencia
+    rangojitter= 15 <= prom_jit <= umbraljitter
+    if(prom_lat > umbrallatencia or prom_jit > umbraljitter
+        or max_per > umbralperdida):
+        estado = "Critico"
+    elif rangolatencia or rangojitter:
+        estado = "Alerta"
+    else:
+        estado = "Bueno"
+    mediciones["estado"]= estado
+    return mediciones
+
+#Registro de consultas#
+CantFilas = 3
+def actualizar_historial(historial, datos, troncal_elegido):
+    #fila_df ingresa la consulta#
+    fila_df = clasificarEstados(datos, troncal_elegido)
+    if fila_df.empty:
+        return historial
+    #nuevo_historial copia el historial anterior mientras la nueva consulta no sea la misma que una consultada anteriormente#
+    nuevo_historial = []
+    for item in historial:
+        if item["troncal"].iloc[0] != troncal_elegido:
+            nuevo_historial.append(item)
+    #Se agrega la nueva consulta#
+    nuevo_historial.append(fila_df)
+    #Se borra la ultima mas antigua si la cantidad de consultas supera la cantidad maxima de consultas#
+    while len(nuevo_historial) > CantFilas:
+        nuevo_historial.pop(0)
+    return nuevo_historial
 
             ##### INFORME DE LOS TRONCALES #####
 def relacionar_calidad_cantidad(df_troncal):
