@@ -49,6 +49,37 @@ def graficolatencia_jitter(troncal_elegido, tiempo, latencia, jitter, ax= None):
     return ax.figure, ax
 
 #Grafico de PERDIDA
+def grafico_perdida(tiempo, perdida, ax= None):
+    umbralperdida= 1
+    if ax is None:
+        _, ax= plt.subplots(figsize=(8,2))
+    else:
+        ax.clear()
+        
+    m_per = perdida.notna()
+
+    ax.plot(tiempo[m_per], perdida[m_per], label= "perdida", color= "tab:blue", linewidth= 1.0)
+    ax.axhline(umbralperdida, color= "purple", linestyle= "--", linewidth= 1.0, label= "Umbral perdida")
+   
+    start= tiempo.min().normalize()
+    end= tiempo.max().normalize() + pd.Timedelta(days= 1)
+
+    fechasticks= pd.date_range(start, end, freq= "D")
+    etiquetas= [dias.get(fecha.weekday(), "") for fecha in fechasticks]
+    ax.set_xticks(fechasticks)
+    ax.set_xticklabels(etiquetas) 
+    ax.set_xlim(start, end)
+
+
+    ax.set_title(f"Perdida de paquetes (%)")
+    ax.set_ylabel("Perdida (%)")
+    ax.set_yticks([0, 2, 4])
+    ax.set_ylim(bottom=0)
+    ax.grid(True, linestyle="-", color= "gray", alpha= 0.7)
+    ax.legend(loc= "upper center", bbox_to_anchor= (0.5, -0.22), ncol= 2, fontsize= 8)
+    return ax.figure, ax
+
+
 #Grafico de CANTIDAD DE LLAMADAS
 
 
