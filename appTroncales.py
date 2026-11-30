@@ -81,6 +81,34 @@ def grafico_perdida(tiempo, perdida, ax= None):
 
 
 #Grafico de CANTIDAD DE LLAMADAS
+def grafico_llamadas(tiempo, llamadas, ax= None):
+    if ax is None:
+        _, ax= plt.subplots(figsize=(8,2))
+    else:
+        ax.clear()
+        
+    m_llamadas = llamadas.notna()
+
+    ax.plot(tiempo[m_llamadas], llamadas[m_llamadas], label= "llamadas", color= "skyblue", linewidth= 1.0)
+   
+    start= tiempo.min().normalize()
+    end= tiempo.max().normalize() + pd.Timedelta(days= 1)
+
+    fechasticks= pd.date_range(start, end, freq= "D")
+    etiquetas= [dias.get(fecha.weekday(), "") for fecha in fechasticks]
+    ax.set_xticks(fechasticks)
+    ax.set_xticklabels(etiquetas) 
+    ax.set_xlim(start, end)
+
+
+    ax.set_title(f"Llamadas activas")
+    ax.set_ylabel("Llamadas")
+    ax.set_yticks([0, 6, 12])
+    ax.set_ylim(bottom=0)
+    ax.grid(True, linestyle="-", color= "gray", alpha= 0.7)
+    ax.legend(loc= "upper center", bbox_to_anchor= (0.5, -0.22), ncol= 1, fontsize= 8)
+    return ax.figure, ax
+
 
 
             ##### RESUMEN DE LOS TRONCALES #####
