@@ -1,5 +1,22 @@
+import sys
 import pandas as pd 
 import matplotlib.pyplot as plt
+from PySide6.QtWidgets import QApplication, QPushButton, QListWidget, QHBoxLayout, QComboBox, QVBoxLayout, QWidget, QTableWidgetItem, QTableWidget
+
+
+app = QApplication(sys.argv)
+ventana = QWidget()
+layout_principal = QVBoxLayout(ventana)
+
+#Crea el menu desplegable y el boton analizar en la interfaz grafica#
+layout_menu = QHBoxLayout()
+menu_troncal = QComboBox()
+menu_troncal.addItems([f"T{i:02d} - Troncal {i}" for i in range(1,9)])
+boton_analizar = QPushButton("Analizar")
+
+layout_menu.addWidget(menu_troncal)
+layout_menu.addWidget(boton_analizar)
+layout_principal.addLayout(layout_menu)
 
 
 #Lee el archivo y convierte los datos#
@@ -165,6 +182,20 @@ def actualizar_historial(historial, datos, troncal_elegido):
         nuevo_historial.pop(0)
     return nuevo_historial
 
+#Vincular el resumen y el historial con la interfaz grafica#
+#1. Se crea la tabla
+historial = []
+def crear_tabla_resumen (cantFilas=3):
+    columnas = ["Troncal", "Latencia prom.(ms)", "Jitter prom.(ms)","Perdida max(%)","Estado"]
+    tabla = QTableWidget()
+    tabla.setColumnCount(len(columnas))
+    tabla.setHorizontalHeaderLabels(columnas)
+    tabla.setRowCount(cantFilas)
+    return tabla
+
+tabla = crear_tabla_resumen(CantFilas)
+layout_principal.addWidget(tabla)
+
             ##### INFORME DE LOS TRONCALES #####
 def relacionar_calidad_cantidad(df_troncal):
     umbrallatencia= 150
@@ -196,3 +227,31 @@ def relacionar_calidad_cantidad(df_troncal):
             conclusion = "No se registraron fallas en este troncal"
     nombre_troncal = df_troncal["troncal"].iloc[0]
     return f"{nombre_troncal}: {conclusion}"
+
+lista_problemas = QListWidget()
+layout_principal.addWidget(lista_problemas)
+
+def cambiar_troncal (texto):
+    global troncal_elegido, df_troncal, tiempo, latencia, jitter, perdida, llamadas, historial
+    if not texto:
+        return
+    troncal_elegido = texto.split("-")[0].strip()
+
+    df_troncal = (datos.loc[datos["troncal"] == troncal_elegido].sort_values("timestamp").reset_index(drop=True))
+    if df_troncal.empty:
+        return
+
+    tiempo = df_troncal["timestamp"]
+    latencia = df_troncal["latencia"]
+    jitter = df_troncal["jitter"]
+    perdida = df_troncal["perdida"]
+    llamadas = df_troncal["llamadas"]
+    
+    lista_problemas.clear()
+    for _, sub_df in datos.groupby("troncal"):
+        if not sub_df.empty:
+            lista_problemas.addItem(relacionar_calidad_cantidad(sub_df))
+    
+
+ventana.show()
+sys.exit(app.exec())
