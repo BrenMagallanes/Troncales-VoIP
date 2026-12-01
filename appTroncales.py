@@ -243,6 +243,53 @@ class AnalizadorApp(QMainWindow):
         self.historial = []
         
         self.ui.menu_troncal.addItems([f"T{i:02d} - Troncal {i}" for i in range(1,9)])
+
+        columnas = ["Troncal", "Latencia prom. (ms)", "JItter prom. (ms)", "Perdida max (%)", "Estado"]
+        self.ui.tabla.setColumnCount(len(columnas))
+        self.ui.tabla.setHorizontalHeaderLabels(columnas)
+        self.ui.tabla.setRowCount(CantFilas)
+        
+        encab_h = self.ui.tabla.horizontalHeader()
+        encab_h.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        encab_v = self.ui.tabla.verticalHeader()
+        encab_v.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        
+        self.fig1, self.ax1 = plt.subplots()
+        self.canvas1 = FigureCanvasQTAgg(self.fig1)
+        
+        self.fig2, self.ax2 = plt.subplots()
+        self.canvas2 = FigureCanvasQTAgg(self.fig2)
+        
+        self.fig3, self.ax3 = plt.subplots()
+        self.canvas3 = FigureCanvasQTAgg(self.fig3)
+        
+        for widget_cont, canvas in (
+            (self.ui.cont_lat, self.canvas1),
+            (self.ui.cont_perdida, self.canvas2),
+            (self.ui.cont_llamadas, self.canvas3)
+        ):
+            layout_graficos = QVBoxLayout(widget_cont)
+            layout_graficos.setContentsMargins(0,0,0,0)
+            layout_graficos.addWidget(canvas)
+            
+        self.configurar_lista_problemas()
+        self.ui.boton_analizar.clicked.connect(self.actualizar_interfaz)
+        self.cargar_lista_problemas()
+        self.actualizar_interfaz()
+                
+    def configurar_lista_problemas(self):
+        self.ui.lista_problemas.setWordWrap(True)
+        self.ui.lista_problemas.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.ui.lista_problemas.setSpacing(4)
+                
+    def cargar_lista_problemas(self):
+        self.ui.lista_problemas.clear()
+        for _, sub_df in datos.groupby("troncal"):
+            if not sub_df.empty:
+                texto = relacionar_calidad_cantidad(sub_df).lstrip("• ").strip()
+                self.ui.lista_problemas.addItem(f"• {texto}")
+            self.ui.lista_problemas.doItemsLayout()
+
         
     def actualizar_interfaz(self):
         texto = self.ui.menu_troncal.currentText()
@@ -277,6 +324,7 @@ class AnalizadorApp(QMainWindow):
         self.historial = actualizar_historial(self.historial, datos, troncal_elegido)
         pintar_tabla(self.ui.tabla, self.historial, CantFilas)
         
-
+app = QApplication(sys.argv)
+ventana = AnalizadorApp()
 ventana.show()
 sys.exit(app.exec())
