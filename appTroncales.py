@@ -1,25 +1,13 @@
 import sys
+import os
 import pandas as pd 
 import matplotlib.pyplot as plt
-from PySide6.QtWidgets import QApplication, QPushButton, QListWidget, QHBoxLayout, QComboBox, QVBoxLayout, QWidget, QTableWidgetItem, QTableWidget
+from PySide6.QtWidgets import QApplication, QHeaderView, QMainWindow, QTableWidgetItem, QVBoxLayout
 from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
-
-app = QApplication(sys.argv)
-ventana = QWidget()
-layout_principal = QVBoxLayout(ventana)
-
-#Crea el menu desplegable y el boton analizar en la interfaz grafica#
-layout_menu = QHBoxLayout()
-menu_troncal = QComboBox()
-menu_troncal.addItems([f"T{i:02d} - Troncal {i}" for i in range(1,9)])
-boton_analizar = QPushButton("Analizar")
-
-layout_menu.addWidget(menu_troncal)
-layout_menu.addWidget(boton_analizar)
-layout_principal.addLayout(layout_menu)
-
+from interfaz_ui import Ui_MainWindow
+os.environ["QT_API"] = "pyside6"
 
 #Lee el archivo y convierte los datos#
 archivo_csv = "troncales.csv"
@@ -123,30 +111,10 @@ def grafico_llamadas(tiempo, llamadas, ax= None):
     ax.set_title(f"Llamadas activas")
     ax.set_ylabel("Llamadas")
     ax.set_yticks([0, 6, 12])
-    ax.set_ylim(bottom=0)
+    ax.set_ylim(0,12)
     ax.grid(True, linestyle="-", color= "gray", alpha= 0.7)
     ax.legend(loc= "upper center", bbox_to_anchor= (0.5, -0.22), ncol= 1, fontsize= 8)
     return ax.figure, ax
-
-
-#Crea los graficos en la interfaz#
-layout_graficos = QVBoxLayout()
-layout_principal.addLayout(layout_graficos)
-
-fig1 = Figure(figsize=(8,2))
-ax1 = fig1.add_subplot(111)
-canvas1 = FigureCanvasQTAgg(fig1)
-layout_graficos.addWidget(canvas1)
-
-fig2 = Figure(figsize=(8,2))
-ax2 = fig2.add_subplot(111)
-canvas2 = FigureCanvasQTAgg(fig2)
-layout_graficos.addWidget(canvas2)
-
-fig3 = Figure(figsize=(8,2))
-ax3 = fig3.add_subplot(111)
-canvas3 = FigureCanvasQTAgg(fig3)
-layout_graficos.addWidget(canvas3)
 
             ##### RESUMEN DE LOS TRONCALES #####
 #Calculo de promedios de latencia, jitter y perdida maxima#
@@ -202,22 +170,7 @@ def actualizar_historial(historial, datos, troncal_elegido):
         nuevo_historial.pop(0)
     return nuevo_historial
 
-#Vincular el resumen y el historial con la interfaz grafica#
-#1. Se crea la tabla
-historial = []
-def crear_tabla_resumen (cantFilas=3):
-    columnas = ["Troncal", "Latencia prom.(ms)", "Jitter prom.(ms)","Perdida max(%)","Estado"]
-    tabla = QTableWidget()
-    tabla.setColumnCount(len(columnas))
-    tabla.setHorizontalHeaderLabels(columnas)
-    tabla.setRowCount(cantFilas)
-    return tabla
-
-tabla = crear_tabla_resumen(CantFilas)
-layout_principal.addWidget(tabla)
-
-
-#2.Edita la tabla y se agrega el historial#
+#Edita la tabla y se agrega el historial#
 def pintar_tabla(tabla,historial,cantFilas=3):
     for indiceFila in range(cantFilas):
         if indiceFila < len(historial):
@@ -281,48 +234,49 @@ def relacionar_calidad_cantidad(df_troncal):
     nombre_troncal = df_troncal["troncal"].iloc[0]
     return f"{nombre_troncal}: {conclusion}"
 
-lista_problemas = QListWidget()
-layout_principal.addWidget(lista_problemas)
-
-def cambiar_troncal (texto):
-    global troncal_elegido, df_troncal, tiempo, latencia, jitter, perdida, llamadas, historial
-    if not texto:
-        return
-    troncal_elegido = texto.split("-")[0].strip()
-
-    df_troncal = (datos.loc[datos["troncal"] == troncal_elegido].sort_values("timestamp").reset_index(drop=True))
-    if df_troncal.empty:
-        return
-
-    tiempo = df_troncal["timestamp"]
-    latencia = df_troncal["latencia"]
-    jitter = df_troncal["jitter"]
-    perdida = df_troncal["perdida"]
-    llamadas = df_troncal["llamadas"]
-
-    graficolatencia_jitter(troncal_elegido, tiempo, latencia, jitter, ax=ax1)
-    grafico_perdida(tiempo, perdida, ax = ax2)
-    grafico_llamadas(tiempo, llamadas, ax=ax3)
-
-    for fig, canvas in ((fig1, canvas1), (fig2, canvas2), (fig3, canvas3)):
-        fig.subplots_adjust(0.3)
-        canvas.draw()
-
-    historial = actualizar_historial(historial, datos, troncal_elegido)
-    pintar_tabla(tabla, historial, CantFilas)
-    
-    lista_problemas.clear()
-    for _, sub_df in datos.groupby("troncal"):
-        if not sub_df.empty:
-            lista_problemas.addItem(relacionar_calidad_cantidad(sub_df))
-
-#Al apretar el boton se actualizan los resultados#
-def analizar_troncal():
-    texto = menu_troncal.currentText()
-    if texto:
-        cambiar_troncal(texto)
-boton_analizar.clicked.connect(analizar_troncal)
-analizar_troncal()
+class AnalizadorApp(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.ui = Ui_MainWindow()
+        self.ui.setupUi(self)
+        
+        self.historial = []
+        
+        self.ui.menu_troncal.addItems([f"T{i:02d} - Troncal {i}" for i in range(1,9)])
+        
+    def actualizar_interfaz(self):
+        texto = self.ui.menu_troncal.currentText()
+        if not texto:
+            return
+        
+        troncal_elegido = texto.split("-")[0].strip()
+        df_troncal = (
+            datos.loc[datos["troncal"] == troncal_elegido].sort_values("timestamp").reset_index(drop=True)
+        )
+        if df_troncal.empty:
+            return 
+        
+        tiempo = df_troncal["timestamp"]
+        latencia = df_troncal["latencia"]
+        jitter = df_troncal["jitter"]
+        perdida = df_troncal["perdida"]
+        llamadas = df_troncal["llamadas"]
+        
+        graficolatencia_jitter(troncal_elegido, tiempo, latencia, jitter, ax = self.ax1)
+        grafico_perdida(tiempo, perdida, ax = self.ax2)
+        grafico_llamadas(tiempo, llamadas, ax = self.ax3)
+        
+        for fig, canvas in (
+            (self.fig1, self.canvas1),
+            (self.fig2, self.canvas2),
+            (self.fig3, self.canvas3)
+        ):
+            fig.subplots_adjust(left=0.075, right=0.985, top=0.88, bottom=0.28)
+            canvas.draw()
+        
+        self.historial = actualizar_historial(self.historial, datos, troncal_elegido)
+        pintar_tabla(self.ui.tabla, self.historial, CantFilas)
+        
 
 ventana.show()
 sys.exit(app.exec())
